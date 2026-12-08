@@ -3,13 +3,13 @@ Stopwords in many languages and sophisticated stopwords removal methods for ngra
 
 ## Installation
 
-This is a dependency free, 112Mb jar:
+The library reads its word lists from the filesystem. Configure the [Umigon resource directory](https://github.com/seinecle/umigon-static-files) before calling it.
 
 ```xml
 <dependency>
 	<groupId>net.clementlevallois.functions</groupId>
-	<artifcactId>umigon-stopwords</artifactId>
-	<version>0.13</version>
+	<artifactId>umigon-stopwords</artifactId>
+	<version>0.15</version>
 </dependency>
 ```
 
@@ -34,48 +34,15 @@ Initial release
 
 
 ## Usage
+
 ```java
-
-// initialization: loading stopwords for a given language.
-
-String selectedLanguage = "en";
-Set<String> stopwords = Stopwords.getStopWords(selectedLanguage).get("long");
-
-StopWordsRemover stopWordsRemover = new StopWordsRemover(minCharNumber, selectedLanguage);
-
-Set<String> userSuppliedStopwords = Set.of("lorem", "ipsum");
-boolean replaceStopwords = false;
-
-stopWordsRemover.useUSerSuppliedStopwords(userSuppliedStopwords, replaceStopwords);
-
-if (isScientificCorpus) {
-	if (selectedLanguage.equals("en")) {
-		Set<String> scientificStopwordsInEnglish = Stopwords.getScientificStopwordsInEnglish();
-		stopWordsRemover.addFieldSpecificStopWords(scientificStopwordsInEnglish);
-	}
-	if (selectedLanguage.equals("fr")) {
-		Set<String> scientificStopwordsInFrench = Stopwords.getScientificStopwordsInFrench();
-		stopWordsRemover.addFieldSpecificStopWords(scientificStopwordsInFrench);
-	}
-}
-stopWordsRemover.addWordsToRemove(new HashSet());
-stopWordsRemover.addStopWordsToKeep(new HashSet());
-
-// 2. Run
-
-String testWord_1 = "of";
-boolean removeIt_1 = stopWordsRemover.shouldItBeRemoved(testWord_1);
-// removeIt_1 will evaluate to "true";
-
-String testWord_2 = "United States of America";
-boolean removeIt_2 = stopWordsRemover.shouldItBeRemoved(testWord_2);
-// removeIt_2 will evaluate to "false";
-
-String testWord_3 = "States of";
-boolean removeIt_3 = stopWordsRemover.shouldItBeRemoved(testWord_3);
-// removeIt_3 will evaluate to "true";
-
+StopWordsRemover remover = new StopWordsRemover(3, "en");
+remover.useUSerSuppliedStopwords(Set.of("lorem", "ipsum"), false);
+remover.addFieldSpecificStopWords(Stopwords.getScientificStopwordsInEnglish());
+boolean remove = remover.shouldItBeRemoved("of");
 ```
+
+`Stopwords.getStopWords("en")` returns the cached short and long sets under the keys `short` and `long`. Treat those sets as shared. Add custom exclusions to the remover for the current job. A missing required language file raises `IllegalStateException`.
 
 ### Lists of stopwords
 - in multiple languages  
@@ -97,10 +64,11 @@ If you use this repository in an academic context, please cite the publication w
 
 > Levallois, C., Clithero, J. A., Wouters, P., Smidts, A., & Huettel, S. A. (2012). Translating upwards: linking the neural and social sciences via neuroeconomics. Nature Reviews Neuroscience, 13(11), 789-797.
 
-Otherwise, please add a link to this repo in your app.
+A link to this repository in your app is appreciated.
 
 ### Contributions
 Your contributions are very welcome.
 
 ### License
-Creative Commons Attribution 4.0 International Public License
+
+[MIT License](LICENCE.md).

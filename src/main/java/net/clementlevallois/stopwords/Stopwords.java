@@ -5,61 +5,25 @@
  */
 package net.clementlevallois.stopwords;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 
 /*
- Copyright 2008-2013 Clement Levallois
- Authors : Clement Levallois <clementlevallois@gmail.com>
- Website : http://www.clementlevallois.net
-
-
- DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS HEADER.
-
- Copyright 2013 Clement Levallois. All rights reserved.
-
- The contents of this file are subject to the terms of either the GNU
- General Public License Version 3 only ("GPL") or the Common
- Development and Distribution License("CDDL") (collectively, the
- "License"). You may not use this file except in compliance with the
- License. You can obtain a copy of the License at
- http://gephi.org/about/legal/license-notice/
- or /cddl-1.0.txt and /gpl-3.0.txt. See the License for the
- specific language governing permissions and limitations under the
- License.  When distributing the software, include this License Header
- Notice in each file and include the License files at
- /cddl-1.0.txt and /gpl-3.0.txt. If applicable, add the following below the
- License Header, with the fields enclosed by brackets [] replaced by
- your own identifying information:
- "Portions Copyrighted [year] [name of copyright owner]"
-
- If you wish your version of this file to be governed by only the CDDL
- or only the GPL Version 3, indicate your decision by adding
- "[Contributor] elects to include this software in this distribution
- under the [CDDL or GPL Version 3] license." If you do not indicate a
- single choice of license, a recipient has the option to distribute
- your version of this file under either the CDDL, the GPL Version 3 or
- to extend the choice of license to its licensees as provided above.
- However, if you add GPL Version 3 code and therefore, elected the GPL
- Version 3 license, then the option applies only if the new code is
- made subject to such option by the copyright holder.
-
- Contributor(s): Clement Levallois
-
+ * Copyright 2008-2013 Clement Levallois
+ * SPDX-License-Identifier: MIT
  */
 public class Stopwords {
 
+    private static final String STOPWORDS_RESOURCE_DIR = "net/clementlevallois/umigon/stopwords";
     private static final String[] twitterStopWords = {"rt", "w/"};
     private static final String[] commonStopWords = {"and", "for", "nbsp", "http", "https", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "20", "25", "30", "40", "50", "100", "1000"};
 
@@ -67,28 +31,14 @@ public class Stopwords {
     private static final Map<String, Set<String>> cacheTwitter = new HashMap();
 
     public static void main(String args[]) {
-        try {
-            InputStream fileFromResourceAsStream = Stopwords.class.getResourceAsStream("twitter_en.txt");
-
-            BufferedReader br = new BufferedReader(new InputStreamReader(fileFromResourceAsStream));
-            String readLine = br.readLine();
-            System.out.println("line: " + readLine);
-            Map<String, Set<String>> stopWords = Stopwords.getStopWords("en");
-            System.out.println(stopWords.toString());
-//        ResourceLoader.("twitter/en.txt");
-//        List<String> readAllLines = Files.readAllLines(Paths.get(url.toURI()));
-//        System.out.println("text: "+readAllLines.get(0));
-        } catch (IOException ex) {
-            ex.printStackTrace();
-        }
-
+        Map<String, Set<String>> stopWords = Stopwords.getStopWords("en");
+        System.out.println(stopWords.toString());
     }
 
-    public static Map<String, Set<String>> getStopWords(String singleLanguageCode) {
-        
-
-        if (cache.containsKey(singleLanguageCode)) {
-            return cache.get(singleLanguageCode);
+    public static synchronized Map<String, Set<String>> getStopWords(String singleLanguageCode) {
+        String cacheKey = cacheKey(singleLanguageCode);
+        if (cache.containsKey(cacheKey)) {
+            return cache.get(cacheKey);
         }
 
         Set<String> stopWords = new HashSet();
@@ -103,33 +53,18 @@ public class Stopwords {
             stopWords.add(twitterStopWord);
             shortStopWords.add(twitterStopWord);
         }
-        String PATHLOCALE = ResourcePath.returnRootResources();
+        Path pathResource = resolveRequiredResource(singleLanguageCode + ".txt", "stopword list for language '" + singleLanguageCode + "'");
+        loadLines(pathResource, stopWords);
 
-        Path pathResource = Path.of(PATHLOCALE, "src/main/resources/net/clementlevallois/umigon/stopwords/" + singleLanguageCode + ".txt");
+        pathResource = resolveOptionalResource(singleLanguageCode + "_short.txt");
         if (Files.exists(pathResource)) {
-            try {
-                Stream<String> lines = Files.lines(pathResource);
-                lines.forEach(l -> stopWords.add(l));
-            } catch (IOException e) {
-                System.out.println("exception is: " + e.toString());
-                e.printStackTrace();
-            }
-        }
-        pathResource = Path.of(PATHLOCALE, "src/main/resources/net/clementlevallois/umigon/stopwords/" + singleLanguageCode + "_short.txt");
-        if (Files.exists(pathResource)) {
-            try {
-                Stream<String> lines = Files.lines(pathResource);
-                lines.forEach(l -> shortStopWords.add(l));
-            } catch (IOException e) {
-                System.out.println("exception is: " + e.toString());
-                e.printStackTrace();
-            }
+            loadLines(pathResource, shortStopWords);
         }
 
         pair = new HashMap();
         pair.put("short", shortStopWords);
         pair.put("long", stopWords);
-        cache.put(singleLanguageCode, pair);
+        cache.put(cacheKey, pair);
 
         return pair;
     }
@@ -137,17 +72,9 @@ public class Stopwords {
     public static Set<String> getStopWordsUsefulInSentimentAnalysis(String lang) {
 
         Set<String> stopWords = new HashSet();
-        String PATHLOCALE = ResourcePath.returnRootResources();
-        Path pathResource = Path.of(PATHLOCALE, "src/main/resources/net/clementlevallois/umigon/stopwords/" + lang + "_stopword_sentiment.txt");
+        Path pathResource = resolveOptionalResource(lang + "_stopword_sentiment.txt");
         if (Files.exists(pathResource)) {
-            try {
-                Stream<String> lines = Files.lines(pathResource);
-                lines.forEach(l -> stopWords.add(l));
-            } catch (IOException e) {
-                System.out.println("exception is: " + e.toString());
-                e.printStackTrace();
-                return stopWords;
-            }
+            loadLines(pathResource, stopWords);
         }
         return stopWords;
     }
@@ -155,17 +82,9 @@ public class Stopwords {
     public static Set<String> getScientificStopwordsInEnglish() {
 
         Set<String> stopWords = new HashSet();
-        String PATHLOCALE = ResourcePath.returnRootResources();
-        Path pathResource = Path.of(PATHLOCALE, "src/main/resources/net/clementlevallois/umigon/stopwords/scientificstopwords_en.txt");
+        Path pathResource = resolveOptionalResource("scientificstopwords_en.txt");
         if (Files.exists(pathResource)) {
-            try {
-                Stream<String> lines = Files.lines(pathResource);
-                lines.forEach(l -> stopWords.add(l));
-            } catch (IOException e) {
-                System.out.println("exception is: " + e.toString());
-                e.printStackTrace();
-                return stopWords;
-            }
+            loadLines(pathResource, stopWords);
         }
         return stopWords;
     }
@@ -173,17 +92,9 @@ public class Stopwords {
     public static Set<String> getFirstNames(String languageTwoLetters) {
 
         Set<String> stopWords = new HashSet();
-        String PATHLOCALE = ResourcePath.returnRootResources();
-        Path pathResource = Path.of(PATHLOCALE, "src/main/resources/net/clementlevallois/umigon/stopwords/firstnames_" + languageTwoLetters + ".txt");
+        Path pathResource = resolveOptionalResource("firstnames_" + languageTwoLetters + ".txt");
         if (Files.exists(pathResource)) {
-            try {
-                Stream<String> lines = Files.lines(pathResource);
-                lines.forEach(l -> stopWords.add(l));
-            } catch (IOException e) {
-                System.out.println("exception is: " + e.toString());
-                e.printStackTrace();
-                return stopWords;
-            }
+            loadLines(pathResource, stopWords);
         }
         return stopWords;
     }
@@ -191,44 +102,22 @@ public class Stopwords {
     public static Set<String> getScientificStopwordsInFrench() {
 
         Set<String> stopWords = new HashSet();
-        String PATHLOCALE = ResourcePath.returnRootResources();
-        Path pathResource = Path.of(PATHLOCALE, "src/main/resources/net/clementlevallois/umigon/stopwords/scientificstopwords_fr.txt");
+        Path pathResource = resolveOptionalResource("scientificstopwords_fr.txt");
         if (Files.exists(pathResource)) {
-            try {
-                Stream<String> lines = Files.lines(pathResource);
-                lines.forEach(l -> stopWords.add(l));
-            } catch (IOException e) {
-                System.out.println("exception is: " + e.toString());
-                e.printStackTrace();
-                return stopWords;
-            }
+            loadLines(pathResource, stopWords);
         }
         return stopWords;
     }
 
     public static Set<String> getTwitterStopwords(boolean longList) {
         Set<String> words = new HashSet();
-
-        String PATHLOCALE = ResourcePath.returnRootResources();
-        Path pathResource = Path.of(PATHLOCALE, "src/main/resources/net/clementlevallois/umigon/stopwords/twitter_long.txt");
+        Path pathResource = resolveOptionalResource("twitter_long.txt");
         if (Files.exists(pathResource)) {
-            try {
-                Stream<String> lines = Files.lines(pathResource);
-                lines.forEach(l -> words.add(l));
-            } catch (IOException e) {
-                System.out.println("exception is: " + e.toString());
-                e.printStackTrace();
-            }
+            loadLines(pathResource, words);
         }
-        pathResource = Path.of(PATHLOCALE, "src/main/resources/net/clementlevallois/umigon/stopwords/twitter_short.txt");
+        pathResource = resolveOptionalResource("twitter_short.txt");
         if (Files.exists(pathResource)) {
-            try {
-                Stream<String> lines = Files.lines(pathResource);
-                lines.forEach(l -> words.add(l));
-            } catch (IOException e) {
-                System.out.println("exception is: " + e.toString());
-                e.printStackTrace();
-            }
+            loadLines(pathResource, words);
         }
         return words;
     }
@@ -238,19 +127,83 @@ public class Stopwords {
         words.addAll(Arrays.asList(commonStopWords));
         words.addAll(Arrays.asList(twitterStopWords));
 
-        String PATHLOCALE = ResourcePath.returnRootResources();
-        Path pathResource = Path.of(PATHLOCALE, "src/main/resources/net/clementlevallois/umigon/stopwords/stopwords_all_languages.txt");
+        Path pathResource = resolveOptionalResource("stopwords_all_languages.txt");
         if (Files.exists(pathResource)) {
-            try {
-                Stream<String> lines = Files.lines(pathResource);
-                lines.forEach(l -> words.add(l));
-            } catch (IOException e) {
-                System.out.println("exception is: " + e.toString());
-                e.printStackTrace();
-            }
+            loadLines(pathResource, words);
         }
         return words;
 
+    }
+
+    public static void validateRequiredStopwordResources(String... languageCodes) {
+        for (String languageCode : languageCodes) {
+            if (languageCode == null || languageCode.isBlank()) {
+                continue;
+            }
+            Map<String, Set<String>> stopWords = getStopWords(languageCode);
+            int baselineSize = commonStopWords.length + twitterStopWords.length;
+            if (stopWords.get("long").size() <= baselineSize) {
+                throw new IllegalStateException("Stopword validation failed for language '" + languageCode
+                        + "'. Only fallback common stopwords were loaded. Configure -Dumigon.static.files.dir "
+                        + "or UMIGON_STATIC_FILES_DIR to point to a valid umigon-static-files root.");
+            }
+        }
+    }
+
+    static synchronized void clearCaches() {
+        cache.clear();
+        cacheTwitter.clear();
+    }
+
+    private static String cacheKey(String languageCode) {
+        return ResourcePath.returnRootResources() + "::" + languageCode;
+    }
+
+    private static Path resolveRequiredResource(String fileName, String description) {
+        String root = ResourcePath.returnRootResources();
+        List<Path> candidates = buildCandidatePaths(root, fileName);
+        for (Path candidate : candidates) {
+            if (Files.exists(candidate)) {
+                return candidate;
+            }
+        }
+        throw new IllegalStateException("Missing " + description
+                + ". Configure -Dumigon.static.files.dir or UMIGON_STATIC_FILES_DIR to point to a valid "
+                + "umigon-static-files root. Configured root: " + root + ". Checked: " + candidates);
+    }
+
+    private static Path resolveOptionalResource(String fileName) {
+        String root = ResourcePath.returnRootResources();
+        for (Path candidate : buildCandidatePaths(root, fileName)) {
+            if (Files.exists(candidate)) {
+                return candidate;
+            }
+        }
+        return Path.of(root, "src/main/resources", STOPWORDS_RESOURCE_DIR, fileName);
+    }
+
+    private static List<Path> buildCandidatePaths(String root, String fileName) {
+        Path rootPath = Path.of(root);
+        String relativeStopwordPath = STOPWORDS_RESOURCE_DIR + "/" + fileName;
+        List<Path> candidates = new ArrayList<>();
+        candidates.add(rootPath.resolve("src/main/resources").resolve(relativeStopwordPath));
+        candidates.add(rootPath.resolve("target/classes").resolve(relativeStopwordPath));
+        candidates.add(rootPath.resolve(relativeStopwordPath));
+        return candidates;
+    }
+
+    private static void loadLines(Path pathResource, Set<String> target) {
+        try (Stream<String> lines = Files.lines(pathResource)) {
+            lines.map(Stopwords::normalizeEntry)
+                    .filter(l -> !l.isBlank())
+                    .forEach(target::add);
+        } catch (IOException e) {
+            throw new IllegalStateException("Could not read stopword resource: " + pathResource, e);
+        }
+    }
+
+    private static String normalizeEntry(String value) {
+        return value == null ? "" : value.replace("\uFEFF", "").trim();
     }
 
 }

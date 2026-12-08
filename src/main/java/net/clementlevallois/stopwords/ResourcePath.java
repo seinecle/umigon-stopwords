@@ -1,9 +1,8 @@
 /*
- * Copyright Clement Levallois 2021-2023. License Attribution 4.0 Intertnational (CC BY 4.0)
+ * Copyright Clement Levallois 2021-2023
+ * SPDX-License-Identifier: MIT
  */
 package net.clementlevallois.stopwords;
-
-import java.util.Optional;
 
 /**
  *
@@ -12,20 +11,23 @@ import java.util.Optional;
 public class ResourcePath {
 
     public static String returnRootResources() {
-        String PATHLOCALE;
-        if (System.getProperty("os.name").toLowerCase().contains("win")) {
-            String userName = Optional.ofNullable(System.getenv("USERNAME"))
-                    .orElse("Unknown User");
-            if (userName.equals("clevallois")) {
-                userName = userName + ".GOBELINS";
+        String path = System.getProperty("umigon.static.files.dir");
+        if (path != null && !path.trim().isEmpty()) {
+            if (!path.endsWith("/") && !path.endsWith("\\")) {
+                path += "/";
             }
-
-            PATHLOCALE = "C:\\Users\\" + userName + "\\open\\nocode-app-functions\\umigon-static-files\\";
-        } else {
-            PATHLOCALE = "/home/waouh/nocodeapp-next/umigon-static-files/";
+            return path;
         }
 
-        return PATHLOCALE;
-    }
+        path = System.getenv("UMIGON_STATIC_FILES_DIR");
+        if (path != null && !path.trim().isEmpty()) {
+            if (!path.endsWith("/") && !path.endsWith("\\")) {
+                path += "/";
+            }
+            return path;
+        }
 
+        // Fallback for local development
+        return "umigon-static-files/";
+    }
 }
