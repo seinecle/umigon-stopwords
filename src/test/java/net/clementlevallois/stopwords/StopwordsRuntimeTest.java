@@ -39,6 +39,19 @@ class StopwordsRuntimeTest {
     }
 
     @Test
+    void completeLanguageListsReachTheRemover() {
+        System.setProperty(STATIC_FILES_PROPERTY, siblingStaticFilesRoot().toString());
+        for (String language : Set.of("en", "es", "fr")) {
+            StopWordsRemover remover = new StopWordsRemover(1, language);
+            for (String word : Stopwords.getStopWords(language).get("long")) {
+                if (word.matches("[a-z]+")) {
+                    assertTrue(remover.shouldItBeRemoved(word), language + ": " + word);
+                }
+            }
+        }
+    }
+
+    @Test
     void shouldRemoveFrenchStopwordsWhenUsingSourceLayout() {
         System.setProperty(STATIC_FILES_PROPERTY, siblingStaticFilesRoot().toString());
 

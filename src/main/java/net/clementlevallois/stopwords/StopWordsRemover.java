@@ -51,8 +51,8 @@ public final class StopWordsRemover {
         stopWordsLongAndShort = Stopwords.getStopWords(language);
         stopwordsLong = new ArrayList((Set<String>) stopWordsLongAndShort.get("long"));
         this.minWordLength = minWordLength;
-        nbStopWordsShort = Math.min(nbStopWordsShort, Math.max(0, (stopwordsLong.size() - 1)));
-        nbStopWords = Math.min(5000, Math.max(0, (stopwordsLong.size() - 1)));
+        nbStopWordsShort = Math.min(nbStopWordsShort, stopwordsLong.size());
+        nbStopWords = Math.min(5000, stopwordsLong.size());
         try {
             init();
         } catch (IOException ex) {
